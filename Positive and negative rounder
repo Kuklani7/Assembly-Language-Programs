@@ -1,0 +1,114 @@
+.text
+.globl main
+
+main:
+############ Write Assembly language code here:
+# s6 is being loaded here itself so it becomes easier to deal with the labels of the special cases:
+lui $s6, 0x0000
+ori $s6, $s6, 0x0000
+# Loading the number in the register t0:
+lui $t0,0x40C8
+ori $t0, $t0, 0x0000
+# Loading the address space used into the register t9:
+lui $t9, 0x1001
+ori $t9,$t9,0x0010
+# Storing the contents of the register t0 into the memory defined by t9:
+sw $t0, 0($t9)
+# Bringing the contents of t9 into the floating register f0:
+lwc1 $f0, 0($t9)
+# Loading the value of 0.5 into the register t1:
+lui $t1, 0x3F00
+ori $t1, $t1, 0x0000
+# Storing the contents of register t1 into the memory space.
+sw $t1, 0($t9)
+# Moving the contents 0.5 into register f2:
+lwc1 $f2, 0($t9)
+# Logic to make the operation sign aware:
+swc1 $f0, 0($t9)
+lw $t7, 0($t9)
+srl $t7, $t7, 31
+# The thing is being modified to assist in both types of positive and negative numbers:
+beq $t7, $zero, POSITIVE
+sub.s $f3, $f0, $f2
+j CONTINUE
+# Now the number + 0.5 has been stored in the register $f3 (This step needs to be made sign aware):
+POSITIVE:
+add.s $f3, $f0, $f2
+
+CONTINUE:
+lui $t8, 0x0000
+ori $t8, $t8, 0x0000
+and $t7, $t7, $t8
+
+swc1 $f3, 0($t9)
+lw $t2, 0($t9)
+# t3 holding the mask 0xFF:
+lui $t3, 0x0000
+ori $t3, $t3, 0xFF
+# t2 getting shifted to the right by 23 bits so the exponent part can be extracted:
+srl $t2, $t2, 23
+# and with the mask to get the 8 bits of the exponent:
+and $t4, $t2, $t3
+# Loading the value 127 in the register t5:
+lui $t5, 0x0000
+ori $t5, $t5, 0x007F
+# Exponent-Bias value in register t6:
+sub $t6, $t4, $t5
+lui $s0, 0x0000
+ori $s0, $s0, 0x0000
+slt $s0, $t6, $zero
+# If the real exponent is less than 0 then s0 will be set to 1 it will be not equal and we know that the integer part is 0. 
+bne $s0, $zero, ZEROED
+# if the real exponent is equal to 0 it means the integer part is 1.
+
+lw $s1, 0($t9)
+# Storing the value 22 in the register $s2:
+lui $s2, 0x0000
+ori $s2, $s2, 0x0016
+# Setting s3 if 22 is less than the real exponent:
+slt $s3, $s2, $t6
+bne $s3, $zero, RETURNF3
+# Storing a mask with all 1's in register s4:
+lui $s4, 0xFFFF
+ori $s4, $s4, 0xFFFF
+# Storing the value 23 in the register $t7:
+lui $t7, 0x0000
+ori $t7, $t7, 0x0017
+# Storing the shift required (left) to $s4 in s5:
+sub $s5, $t7, $t6
+# Setting $s7 equal to 1:
+lui $s7, 0x0000
+ori $s7, $s7, 0x0001
+LOOPER:
+sub $s5, $s5, $s7
+sll $s4, $s4, 1
+beq $s5, $zero, RETURNNORMAL
+j LOOPER
+# This label deals with the normal exponent values outside the edge cases: 
+# EXIT shall be used to exit the program once a case passes such that multiple cases don't collide.
+RETURNNORMAL:
+and $t8, $s4, $s1
+sw $t8, 0($t9)
+lwc1 $f1, 0($t9)
+j EXIT
+
+# This label deals with the cases where the integer part is best represented by 0:
+ZEROED:
+sw $s6, 0($t9)
+lwc1 $f1, 0($t9)
+j EXIT
+
+
+
+RETURNF3:
+swc1 $f3, 0($t9)
+lwc1 $f1, 0($t9)
+j EXIT
+
+EXIT:
+
+#############
+
+# End of Assembly code.
+li $v0,10
+syscall

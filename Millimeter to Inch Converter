@@ -1,0 +1,28 @@
+.text
+.globl main
+
+main:
+############ Write Assembly language code here:
+# Storing the value 25.4 mm into the register t0:
+lui $t0,0x41CB
+ori $t0, $t0, 0x3333
+# Loading the address onto the register t9:
+lui $t9, 0x1001
+ori $t9,$t9,0x0010
+# In the next 2 steps the value is moved into the memory then the floating point register:
+sw $t0, 0($t9)
+lwc1 $f0, 0($t9)
+# Storing the value 192.5 into the register t1:
+lui $t1, 0x4340
+ori $t1, $t1, 0x8000
+# In the next 2 steps value is being brought into f1:
+sw $t1, 0($t9)
+lwc1 $f1, 0($t9)
+# Result is being moved with operation in f2 register:
+div.s $f2, $f1, $f0
+
+#############
+
+# End of Assembly code.
+li $v0,10
+syscall
